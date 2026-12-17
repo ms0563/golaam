@@ -1,0 +1,29 @@
+{
+  "name": "@golaam/src",
+  "private": true,
+  "type": "module",
+  "description": "Code ported from the old Golaam's own src/services (its browser, ChatGPT Web), with golaam-next's home. Versions as the old Golaam pinned them.",
+  "dependencies": {
+    "@mixmark-io/domino": "2.2.0",
+    "@modelcontextprotocol/sdk": "^1.32.2",
+    "fflate": "0.8.3",
+    "fontkit": "2.0.4",
+    "html-to-text": "10.0.1",
+    "imapflow": "2.2.10",
+    "mailparser": "3.12.4",
+    "nodemailer": "10.2.1",
+    "pdf-lib": "1.17.1",
+    "playwright-core": "1.62.1",
+    "turndown": "^7.2.4",
+    "turndown-plugin-gfm": "1.0.2",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@anthropic-ai/sdk": "^0.98.1",
+    "@types/bun": "1.3.13",
+    "@types/turndown": "^5.0.6"
+  },
+  "overrides": {
+    "cross-spawn": "7.1.2"
+  }
+}

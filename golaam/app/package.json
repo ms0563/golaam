@@ -1,0 +1,8 @@
+{
+  "name": "golaam-app",
+  "private": true,
+  "description": "The Golaam app: its own window over the one Golaam (main.cjs). Electron is on OpenCode desktop's 42 line, kept past its security fixes (42.11.18; OpenCode desktop has 42.3.3); its program is fetched by node_modules/electron/install.js, which the installers run.",
+  "dependencies": {
+    "electron": "42.11.18"
+  }
+}

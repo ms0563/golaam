@@ -1,0 +1,1137 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Golaam</title>
+  <link rel="stylesheet" href="/style.css" />
+  <!-- Settings › Look's theme, set before the first paint (look.js says why it is not a module). -->
+  <script src="/look.js"></script>
+  <!-- Golaam as an app (board "Golaam as an app"): its card, the orb icon, its own window's colour. -->
+  <link rel="manifest" href="/manifest.webmanifest" />
+  <link rel="icon" href="/golaam.ico" sizes="16x16 32x32 48x48 256x256" />
+  <link rel="icon" type="image/png" href="/golaam-192.png" sizes="192x192" />
+  <link rel="apple-touch-icon" href="/golaam-180.png" />
+  <meta name="theme-color" content="#0e0f12" />
+</head>
+<body>
+  <!-- Ambient layers. Real elements rather than body pseudo-elements because
+       three independently-drifting blobs need three boxes, and a pseudo-element
+       cannot animate as a group. Both are fixed, behind everything, and
+       pointer-events:none — atmosphere, never surface. -->
+  <div class="aurora-field" aria-hidden="true">
+    <div class="aurora aurora-1"></div>
+    <div class="aurora aurora-2"></div>
+    <div class="aurora aurora-3"></div>
+  </div>
+  <div class="film-grain" aria-hidden="true"></div>
+
+  <header class="topbar">
+    <div class="brand">
+      <span class="logo-dot"></span>
+      <span class="brand-name">golaam</span>
+      <span class="brand-sub">Golaam</span>
+    </div>
+    <div class="controls">
+      <!-- In a bot's chat or a group's (board 2-3): who you are talking to, and its menu. -->
+      <div id="bot-chip" class="bot-top-chip" hidden>
+        <button id="bot-chip-btn" type="button" class="bot-top-chip-btn" aria-haspopup="menu" aria-expanded="false"></button>
+        <div id="bot-chip-menu" class="bot-menu bot-chip-menu" role="menu" hidden></div>
+      </div>
+      <label class="control">
+        Provider
+        <select id="provider-select"></select>
+      </label>
+      <label class="control" id="model-control">
+        Model
+        <select id="model-select"></select>
+      </label>
+      <label class="control" id="mode-control">
+        Mode
+        <select id="mode-select">
+          <option value="bypassPermissions">Bypass permissions</option>
+          <option value="default">Ask each time</option>
+          <option value="acceptEdits">Accept edits</option>
+          <option value="plan">Plan only</option>
+          <option value="dontAsk">Never ask (deny)</option>
+        </select>
+      </label>
+      <!-- + New chat, split in two. The caret opens past conversations.
+           A split button and not a menu: starting a new chat is the common
+           action and stays ONE click, which folding it into a dropdown would
+           have cost. History sits here rather than on the rail because the
+           rail is five work sectors; choosing which chat you are in is a
+           chat-level action, so it belongs beside the other one. -->
+      <!-- A bot's chat never starts over (Hermes): tidying shortens what it carries. -->
+      <button id="tidy-chat" class="btn ghost" type="button" hidden title="Shorten what this bot carries; the chat stays">Tidy up chat</button>
+      <div class="split-btn">
+        <button id="new-chat" class="btn ghost" title="Start a fresh conversation">+ New chat</button>
+        <button id="history-toggle" class="btn ghost split-caret" type="button"
+                title="Past chats" aria-label="Past chats"
+                aria-haspopup="true" aria-expanded="false" aria-controls="history-pop">
+          <svg viewBox="0 0 24 24" width="13" height="13" aria-hidden="true"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </button>
+        <!-- One door for everything Golaam has kept: the conversations, and
+             the things they produced. Two tabs over ONE search box, which
+             filters whichever tab is showing. -->
+        <div id="history-pop" class="history-pop" hidden role="dialog" aria-label="Past chats and creations">
+          <div class="pop-tabs" role="tablist">
+            <button type="button" class="pop-tab is-active" data-tab="chats" role="tab" aria-selected="true">Chats</button>
+            <button type="button" class="pop-tab" data-tab="made" role="tab" aria-selected="false">Made</button>
+          </div>
+          <input id="history-search" class="history-search" type="search"
+                 placeholder="Search&hellip;" autocomplete="off" spellcheck="false">
+          <div id="history-list" class="history-list" role="listbox" aria-label="Past chats"></div>
+          <div id="made-grid" class="made-grid" hidden aria-label="Things Golaam made"></div>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- The rail. 48px, left edge, one button per sector — the shape Odysseus
+       uses (static/style.css .icon-rail), minus its resize handle, its
+       minimise-to-dock and its 1,550-line modalManager. A section REPLACES the
+       transcript rather than covering it, so the composer never moves and you
+       can still type while looking at your work.
+
+       Chat is a destination like any other: coming back is one click, not a
+       close button hunted for in a corner. -->
+  <nav class="rail" id="rail" aria-label="Sections">
+    <button class="rail-btn is-active" data-section="chat" type="button"
+            title="Chat" aria-label="Chat">
+      <svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true"><path d="M21 15a2 2 0 01-2 2H7l-4 4V5a2 2 0 012-2h14a2 2 0 012 2z" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    </button>
+    <!-- golaam-next: Bots (board "Bots and dictation" 1; Hermes' Bot Mode). -->
+    <button class="rail-btn" data-section="bots" type="button"
+            title="Bots" aria-label="Bots">
+      <svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true"><rect x="5" y="7" width="14" height="12" rx="3" fill="none" stroke="currentColor" stroke-width="1.9"/><path d="M12 7V4M9.5 12h.01M14.5 12h.01" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>
+    </button>
+    <button class="rail-btn" data-section="studio" type="button"
+            title="Studio" aria-label="Studio">
+      <svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true"><path d="M4 5h16v14H4z" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"/><path d="M10 9.2v5.6l4.6-2.8z" fill="currentColor"/></svg>
+      <span class="rail-dot" id="rail-studio-dot" hidden aria-hidden="true"></span>
+    </button>
+    <button class="rail-btn" data-section="jobs" type="button"
+            title="Applications" aria-label="Applications">
+      <svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true"><path d="M3 8h18v11H3z" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"/><path d="M9 8V6a2 2 0 012-2h2a2 2 0 012 2v2" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg>
+    </button>
+    <button class="rail-btn" data-section="reach" type="button"
+            title="Reach &amp; research" aria-label="Reach and research">
+      <svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true"><circle cx="11" cy="11" r="6.5" fill="none" stroke="currentColor" stroke-width="1.9"/><path d="M20 20l-4.2-4.2" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg>
+    </button>
+    <button class="rail-btn" data-section="play" type="button"
+            title="Play" aria-label="Play">
+      <svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true"><path d="M6 4.5v15l13-7.5z" fill="currentColor"/></svg>
+    </button>
+  </nav>
+
+  <main id="messages" class="messages" aria-live="polite">
+    <div class="empty-state">
+      <div class="eyebrow">golaam</div>
+      <h1>What can Golaam do for you?</h1>
+      <p>Ask anything. Golaam can write and fix code and build apps, search and read the web, use its own browser, read and draft your mail, research, and make documents and pictures. It asks before anything is sent, paid or deleted.</p>
+      <!-- One memory line (board "The chat places", C2a; the words: sections/chat-places.mjs). -->
+      <div class="empty-memory"><b>New chat</b>: a room for one piece of work · <b>Golaam's chat</b> (top of Past chats): where Golaam tells you things · <b>Off the record</b>: keeps nothing</div>
+    </div>
+  </main>
+
+  <!-- Sections live beside the transcript and take the same grid cell. Hidden
+       until their rail button is chosen. -->
+  <section id="section-studio" class="section section-studio" hidden aria-label="Studio">
+    <!-- Studio (decisions/0004, slice 4b; board 3 and its part 2): Play's bar,
+         three tabs (sections/studio-page.mjs). The Library is Made's one list,
+         opened in Made's own dialog. Setup and Commands (rail.mjs), the
+         Settings dropdowns (studio.mjs, engines.mjs) and the renders list
+         (studio.mjs) are today's, moved here unchanged. -->
+    <div class="play-page studio-page">
+      <div class="play-bar studio-bar">
+        <div class="play-bar-left">
+          <h2 class="play-name">Studio</h2>
+          <div class="activity-tabs" role="tablist" aria-label="Studio">
+            <button type="button" role="tab" class="activity-tab is-on" aria-selected="true" data-studio-tab="desk">Desk</button>
+            <button type="button" role="tab" class="activity-tab" aria-selected="false" data-studio-tab="projects">Projects</button>
+            <button type="button" role="tab" class="activity-tab" aria-selected="false" data-studio-tab="library">Library</button>
+          </div>
+        </div>
+        <form id="studio-search" class="play-search-box" role="search">
+          <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="11" cy="11" r="6"/><path d="M16 16l4 4"/></svg>
+          <input id="studio-search-input" type="search" placeholder="Search your work, footage and projects" aria-label="Search your work" autocomplete="off" />
+        </form>
+      </div>
+
+      <div class="studio-view">
+        <div id="studio-desk" class="studio-pane" data-studio-pane="desk">
+          <header class="studio-hero">
+            <span class="studio-eyebrow" id="studio-day">Studio</span>
+            <h1 class="studio-title">What are we making today?</h1>
+            <p class="studio-lede">Say it in your own words in the box below (it works in Studio's folder), or open a project and drop in your footage. Golaam writes the prompts, edits, checks and packages; it asks before anything is posted, paid or sent.</p>
+          </header>
+
+          <section class="studio-row" aria-label="Projects">
+            <div class="studio-row-head"><h3 class="studio-row-title">Projects</h3><span class="studio-dim">Each one is a chat and its folder, with the work beside it · <button type="button" class="link-btn inline" id="studio-all-projects">All projects ›</button></span></div>
+            <div id="studio-desk-projects" class="studio-projects-grid"></div>
+          </section>
+
+          <section class="studio-split" aria-label="Library and crew">
+            <div class="studio-card">
+              <div class="studio-row-head"><h3 class="studio-row-title">Library</h3><span class="studio-dim">Everything Golaam made or you brought in</span></div>
+              <div id="studio-desk-library" class="studio-cells"></div>
+            </div>
+            <div class="studio-card">
+              <div class="studio-row-head"><h3 class="studio-row-title">Your crew</h3><span class="studio-dim">Bots working for you</span></div>
+              <div id="studio-desk-crew" class="studio-crew"></div>
+            </div>
+          </section>
+
+          <p class="studio-dim studio-making">Pictures are made by <b id="studio-picture-summary">…</b>. Listening and editing your footage: on this computer, free. <button class="link-btn inline" type="button" data-open-settings="pictures">Change in Settings</button></p>
+
+          <div class="section-block" id="studio-setup-block">
+            <h3 class="block-label">Setup</h3>
+            <div id="studio-setup" class="setup-rows"></div>
+          </div>
+
+          <div class="section-block">
+            <h3 class="block-label">Commands</h3>
+            <!-- Clicking one drops it into the composer rather than running it:
+                 every studio command wants an argument, and a command that fires
+                 on click would run the wrong thing confidently. -->
+            <div id="studio-commands" class="chip-row"></div>
+          </div>
+
+          <!-- SETTINGS CONFIGURE THE MACHINERY. THEY NEVER MAKE THE DECISIONS.
+               Today's whole Settings panel, folded (board 3, part 2: "Defaults"). -->
+          <details class="section-block studio-defaults">
+            <summary class="block-label">Defaults for videos, pictures and subtitles</summary>
+        <div class="panel-settings">
+          <!-- Which engine makes pictures is Golaam-wide, chat included, so its
+               picker lives in Settings; Studio says which one is in use. -->
+          
+          <div class="panel-group" style="flex:1 1 100%">
+            <p class="panel-group-label">Video</p>
+            <div class="panel-settings" style="margin-bottom:0">
+              <label class="panel-setting is-wide">
+                <span>Voice</span>
+                <!-- Populated from edge-tts itself (47 English voices across
+                     14 locales), not a hardcoded eight. The play button is the
+                     point: a name tells you nothing, and two British women
+                     sound nothing alike. -->
+                <span class="voice-row">
+                  <select id="studio-voice"></select>
+                  <button id="studio-voice-play" class="voice-play" type="button"
+                          title="Hear this voice">
+                    <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true">
+                      <path d="M8 5v14l11-7z" fill="currentColor"/>
+                    </svg>
+                    <span class="visually-hidden">Preview voice</span>
+                  </button>
+                </span>
+              </label>
+              <label class="panel-setting">
+                <span>Aspect</span>
+                <select id="studio-aspect">
+                  <option value="1080x1920" selected>Portrait 9:16</option>
+                  <option value="1920x1080">Landscape 16:9</option>
+                  <option value="1080x1080">Square 1:1</option>
+                </select>
+              </label>
+              <label class="panel-setting">
+                <span>Max clip</span>
+                <select id="studio-maxclip">
+                  <option value="2">2s — fast cuts</option>
+                  <option value="3">3s</option>
+                  <option value="4" selected>4s — default</option>
+                  <option value="6">6s — slow</option>
+                </select>
+              </label>
+              <label class="panel-setting">
+                <span>Transition</span>
+                <select id="studio-transition">
+                  <option value="fade" selected>Fade</option>
+                  <option value="none">None — hard cut</option>
+                  <option value="fadeblack">Fade through black</option>
+                  <option value="dissolve">Dissolve</option>
+                  <option value="smoothleft">Smooth left</option>
+                  <option value="wipeleft">Wipe left</option>
+                  <option value="slideup">Slide up</option>
+                  <option value="circlecrop">Circle</option>
+                </select>
+              </label>
+              <label class="panel-setting">
+                <span>Music volume</span>
+                <select id="studio-musicvol">
+                  <option value="0">Off</option>
+                  <option value="0.10">10% — barely there</option>
+                  <option value="0.18" selected>18% — default</option>
+                  <option value="0.30">30% — present</option>
+                </select>
+              </label>
+            </div>
+          </div>
+
+          <div class="panel-group" style="flex:1 1 100%">
+            <p class="panel-group-label">Images</p>
+            <div class="panel-settings" style="margin-bottom:0">
+              <label class="panel-setting">
+                <span>Fit</span>
+                <select id="studio-fit">
+                  <option value="pad" selected>Pad — keep it all</option>
+                  <option value="cover">Cover — fill, crop edges</option>
+                </select>
+              </label>
+              <label class="panel-setting">
+                <span>Shadow</span>
+                <select id="studio-shadow">
+                  <option value="soft" selected>Soft</option>
+                  <option value="none">None</option>
+                </select>
+              </label>
+              <label class="panel-setting">
+                <span>Product scale</span>
+                <select id="studio-scale">
+                  <option value="0.40">40% — roomy</option>
+                  <option value="0.55" selected>55% — default</option>
+                  <option value="0.70">70% — fills frame</option>
+                </select>
+              </label>
+            </div>
+          </div>
+
+          <!-- FOUR controls, not seven. narrate.py also takes --font,
+               --outline and --outline-width, and they stay as flags: black
+               outline at width 5 is right for essentially every video, and a
+               dropdown for something nobody adjusts is how a settings panel
+               turns into MoneyPrinterTurbo's four-column screen. Font FAMILY
+               is deliberately absent too — enumerating fonts across Windows,
+               macOS and Linux is its own project, and MPT's picker is
+               Windows-only for exactly that reason. -->
+          <div class="panel-group" style="flex:1 1 100%">
+            <p class="panel-group-label">Subtitles</p>
+            <div class="panel-settings" style="margin-bottom:0">
+              <label class="panel-setting">
+                <span>Size</span>
+                <select id="studio-capscale">
+                  <option value="0.85">Small</option>
+                  <option value="1" selected>Default</option>
+                  <option value="1.2">Large</option>
+                  <option value="1.45">Extra large</option>
+                </select>
+              </label>
+              <label class="panel-setting">
+                <span>Position</span>
+                <select id="studio-cappos">
+                  <option value="bottom" selected>Bottom</option>
+                  <option value="center">Middle</option>
+                  <option value="top">Top</option>
+                </select>
+              </label>
+              <label class="panel-setting">
+                <span>Colour</span>
+                <select id="studio-capcolour">
+                  <option value="#FFFFFF" selected>White</option>
+                  <option value="#FFE9A3">Warm white</option>
+                  <option value="#FFD400">Yellow</option>
+                  <option value="#7FE7FF">Pale blue</option>
+                </select>
+              </label>
+              <label class="panel-setting">
+                <span>Backing</span>
+                <select id="studio-capbox">
+                  <option value="0" selected>Outline</option>
+                  <option value="1">Filled box</option>
+                </select>
+              </label>
+            </div>
+          </div>
+
+          <p class="panel-hint" id="studio-hint"></p>
+        </div>
+          </details>
+        </div>
+
+        <div id="studio-projects" class="studio-pane" data-studio-pane="projects" hidden>
+          <div class="studio-row-head">
+            <form id="studio-new-project" class="studio-new-project">
+              <input id="studio-new-project-name" type="text" placeholder="Name a new project: anything, any language" aria-label="A new project's name" autocomplete="off" />
+              <button type="submit" class="btn primary">New project</button>
+            </form>
+            <span class="studio-dim">Each one is a chat and its folder. Open: its chat, working in its folder.</span>
+          </div>
+          <div id="studio-projects-grid" class="studio-projects-grid"></div>
+          <p class="studio-dim studio-small">Newest work first. A folder /studio-video or /studio-short made is a project too, named after its folder.</p>
+        </div>
+
+        <div id="studio-library" class="studio-pane" data-studio-pane="library" hidden>
+          <div class="studio-row-head">
+            <div class="studio-filters">
+              <div class="activity-tabs" role="group" aria-label="What">
+                <button type="button" class="activity-tab is-on" data-studio-kind="all" aria-pressed="true">All</button>
+                <button type="button" class="activity-tab" data-studio-kind="pictures" aria-pressed="false">Pictures</button>
+                <button type="button" class="activity-tab" data-studio-kind="videos" aria-pressed="false">Videos</button>
+                <button type="button" class="activity-tab" data-studio-kind="voices" aria-pressed="false">Voices</button>
+              </div>
+              <select id="studio-library-project" aria-label="Which project"><option value="">Every project</option></select>
+            </div>
+            <span class="studio-dim">One list: the same as Made, beside Past chats. Anything opens the same window as there.</span>
+          </div>
+
+          <div id="studio-rendering" class="studio-card studio-rendering" hidden>
+            <h3 class="block-label">
+              Rendering now
+              <!-- The title says what it does NOT do. "Clear" next to a list of
+                   videos reads as "delete my videos", and a user should not have
+                   to click a destructive-sounding button to discover it is safe. -->
+              <button id="studio-clear-renders" class="link-btn" type="button"
+                      title="Empties this list only. Your video files stay on disk."
+                      hidden>Clear list</button>
+            </h3>
+            <div id="studio-renders" class="render-list"></div>
+          </div>
+
+          <div id="studio-library-grid" class="studio-library-grid"></div>
+
+          <section id="studio-footage-block" class="studio-row" aria-label="Footage">
+            <div class="studio-row-head"><h3 class="studio-row-title">Footage</h3><span class="studio-dim">What you brought into your projects. Yours: never deleted from here.</span></div>
+            <div id="studio-footage" class="studio-card studio-footage"></div>
+          </section>
+        </div>
+      </div>
+      <!-- The Edit room (slice 4d, board 3): a recording edited by its words; sections/edit-room.mjs draws it. -->
+      <div id="studio-edit" class="studio-edit" hidden></div>
+      <!-- Ready to post (slice 4e): what Golaam packed for one finished thing; sections/post-room.mjs. -->
+      <div id="studio-post" class="studio-post" hidden></div>
+    </div>
+  </section>
+
+  <section id="section-play" class="section section-play" hidden aria-label="Play">
+    <!-- Play v2 (board "Play v2 board", 2026-11-19): the bar stays; sections/play.mjs
+         draws Home, Films, Shows, My list, a title's page and search results into
+         #play-view. The player sits over the whole window (sections/play-player.mjs). -->
+    <div class="play-page">
+      <div class="play-bar">
+        <div class="play-bar-left">
+          <h2 class="play-name">Play</h2>
+          <div class="activity-tabs play-tabs" role="tablist" aria-label="Play">
+            <button type="button" role="tab" class="activity-tab is-on" aria-selected="true" data-play-tab="home">Home</button>
+            <button type="button" role="tab" class="activity-tab" aria-selected="false" data-play-tab="films">Films</button>
+            <button type="button" role="tab" class="activity-tab" aria-selected="false" data-play-tab="shows">Shows</button>
+            <button type="button" role="tab" class="activity-tab" aria-selected="false" data-play-tab="list">My list</button>
+          </div>
+        </div>
+        <form id="play-search" class="play-search-box" role="search">
+          <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="11" cy="11" r="6"/><path d="M16 16l4 4"/></svg>
+          <input id="play-search-input" type="search" placeholder="Search your add-ons: a film, a show, a person" aria-label="Search your add-ons" autocomplete="off" />
+        </form>
+      </div>
+      <div id="play-view" class="play-view" tabindex="-1"></div>
+    </div>
+  </section>
+
+  <!-- Activity: everything Golaam did in the background, the last 30 days
+       (sections/activity.mjs). No rail button: it opens from the pill's card,
+       the way Settings opens from the gear. -->
+  <section id="section-bots" class="section" hidden aria-label="Bots">
+    <div class="bots-inner" id="bots-page"></div>
+  </section>
+
+  <section id="section-activity" class="section" hidden aria-label="Activity">
+    <div class="section-inner" id="activity-page"></div>
+  </section>
+
+  <section id="section-settings" class="section" hidden aria-label="Settings">
+    <div class="section-inner">
+      <header class="section-head">
+        <h2>Settings</h2>
+        <p class="section-lede">What configures Golaam, rather than being one of the things it does.</p>
+      </header>
+
+      <div class="settings-layout">
+        <!-- Grouped under four headings (canvas "Golaam Settings, reorganised"). The
+             headings are only for the eye: each tab is still a direct tab of the list. -->
+        <nav class="settings-tabs" role="tablist" aria-label="Settings">
+          <span class="settings-group" aria-hidden="true">Connect</span>
+          <button class="settings-tab is-active" type="button" role="tab" data-tab="accounts" aria-selected="true">Accounts &amp; models</button>
+          <button class="settings-tab" type="button" role="tab" data-tab="phone" aria-selected="false">Your phone</button>
+          <button class="settings-tab" type="button" role="tab" data-tab="mail" aria-selected="false">Your mail</button>
+          <button class="settings-tab" type="button" role="tab" data-tab="plugins" aria-selected="false">Plugins</button>
+          <button class="settings-tab" type="button" role="tab" data-tab="keys" aria-selected="false">Keys</button>
+          <button class="settings-tab" type="button" role="tab" data-tab="addons" aria-selected="false">Play add-ons</button>
+          <span class="settings-group" aria-hidden="true">What Golaam uses</span>
+          <button class="settings-tab" type="button" role="tab" data-tab="pictures" aria-selected="false">Pictures</button>
+          <button class="settings-tab" type="button" role="tab" data-tab="videos" aria-selected="false">Videos</button>
+          <button class="settings-tab" type="button" role="tab" data-tab="voices" aria-selected="false">Voices</button>
+          <button class="settings-tab" type="button" role="tab" data-tab="browser" aria-selected="false">Browser</button>
+          <span class="settings-group" aria-hidden="true">How Golaam works</span>
+          <button class="settings-tab" type="button" role="tab" data-tab="memory" aria-selected="false">Memory</button>
+          <button class="settings-tab" type="button" role="tab" data-tab="background" aria-selected="false">Background</button>
+          <button class="settings-tab" type="button" role="tab" data-tab="permissions" aria-selected="false">Permissions</button>
+          <span class="settings-group" aria-hidden="true">This computer</span>
+          <button class="settings-tab" type="button" role="tab" data-tab="look" aria-selected="false">Look</button>
+          <button class="settings-tab" type="button" role="tab" data-tab="usage" aria-selected="false">Usage</button>
+          <button class="settings-tab" type="button" role="tab" data-tab="storage" aria-selected="false">Storage</button>
+          <button class="settings-tab" type="button" role="tab" data-tab="about" aria-selected="false">About</button>
+        </nav>
+
+        <div class="settings-panels">
+          <!-- Connect: who answers, your phone, plugins, keys and Play's add-ons, a
+               page each (sections/connections.mjs, telegram.mjs, play.mjs). -->
+          <div class="settings-panel" data-tab="accounts" role="tabpanel">
+            <h3 class="settings-title">Accounts &amp; models</h3>
+            <p class="section-note">Who answers you: the accounts you sign in to, and the providers you add. A key saved here goes to Golaam's .env on this computer and is never shown again.</p>
+            <!-- Connect an AI (board "Setup on one road", 2026-12-16, C1 A): the first setup's own four cards and their
+                 lists, drawn here by sections/first-setup.mjs with place 'settings' (chat.js connectAi). -->
+            <div class="section-block fs-settings" id="connect-ai">
+              <h3 class="block-label">Connect an AI</h3>
+              <div class="fs-body"></div>
+            </div>
+            <div class="section-block">
+              <h3 class="block-label">Accounts</h3>
+              <!-- Claude on your own plan (board 2026-10-01, frames A-C;
+                   sections/claude-plan.mjs). Its own slot while the account list
+                   (/api/connections) still runs the old CLI; it joins that list
+                   when Connections is brought over. -->
+              <div id="claude-plan-account" class="setup-rows"></div>
+              <div id="connections-accounts" class="setup-rows"></div>
+              <p class="section-note">ChatGPT and GitHub Copilot sign in right here. Claude connects here too, on your own plan.</p>
+            </div>
+            <!-- One key can serve several rows: GEMINI_API_KEY answers chat and
+                 makes pictures. Saving or removing it here changes both, and the
+                 Remove question names everything that would stop. -->
+            <!-- When a model fails (board "when a model fails" 2; sections/backups.mjs). -->
+            <div class="section-block">
+              <h3 class="block-label">Fallbacks</h3>
+              <p class="section-note">Used only where nobody can be asked: the phone, background tasks, schedules and bots. When the model fails there (rate limited, out of credit, refused, down) after its own retries, Golaam tries these in order, for that one message, and says so. In a chat you are in, it never switches by itself: it asks you each time, and your pick becomes your model.</p>
+              <div id="backup-models" class="backup-list"></div>
+              <p class="section-note">Bots with a model of their own, background tasks, schedules and the phone use these too. A switch reads the whole conversation again on the fallback, without the main model's cache, so it may cost more there.</p>
+            </div>
+            <div class="section-block">
+              <!-- Every provider the engine knows (board "golaam-next: every provider"; sections/provider-picker.mjs). -->
+              <h3 class="block-label">Providers</h3>
+              <p class="section-note">Any provider Golaam's engine knows. Their models appear in the model picker as soon as one is connected.</p>
+              <div id="connections-chat-keys"></div>
+              <p class="panel-hint" id="connections-hint"></p>
+            </div>
+          </div>
+          <!-- Models for this computer (board "models for this computer"; sections/local-models.mjs): a page of
+               Accounts & models without a tab of its own (settings.mjs SUB_PANELS). -->
+          <div class="settings-panel" data-tab="local-models" role="tabpanel" hidden>
+            <button type="button" class="link-btn lm-back" data-open-settings="accounts">‹ Settings › Accounts &amp; models</button>
+            <h3 class="settings-title">Models for this computer</h3>
+            <p class="section-note">Models that think on this computer: private, and they work offline. Golaam reads this computer and says which ones run well here. Downloads come from Ollama's free library.</p>
+            <div id="local-models" class="lm"></div>
+          </div>
+          <!-- Golaam on your phone (board 8; sections/telegram.mjs). -->
+          <div class="settings-panel" data-tab="phone" role="tabpanel" hidden>
+            <h3 class="settings-title">Your phone</h3>
+            <p class="section-note">Golaam away from the computer: what it noticed, what needs you, and a chat.</p>
+            <div id="connections-telegram" class="tg-panel"></div>
+            <div class="phone-later">
+              <span class="phone-later-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg></span>
+              <div><div class="phone-later-title">iMessage</div><div class="phone-later-sub">Not built yet. When it is, it sits here beside Telegram (on a Mac).</div></div>
+            </div>
+          </div>
+          <!-- The one place a mailbox is set (board "Mail at the desk", M2a; sections/your-mail.mjs). -->
+          <div class="settings-panel" data-tab="mail" role="tabpanel" hidden>
+            <h3 class="settings-title">Your mail</h3>
+            <p class="section-note">Any mailbox, with an app password. Every chat can search and read it, and draft replies in your Drafts folder. Golaam sends only after you have seen the email and said yes, whatever your mode.</p>
+            <div id="settings-mail" class="bg-panel"></div>
+          </div>
+          <div class="settings-panel" data-tab="plugins" role="tabpanel" hidden>
+            <h3 class="settings-title">Plugins</h3>
+            <p class="section-note">Services Golaam's chats can use (MCP servers). A chat started after one is connected can use it; name one with @ in a message, like @notion, to be sure it does, whichever model answers.</p>
+            <div id="connections-services"></div>
+          </div>
+          <div class="settings-panel" data-tab="keys" role="tabpanel" hidden>
+            <h3 class="settings-title">Keys</h3>
+            <p class="section-note">Keys for the tools Golaam uses beside chatting. Each goes to Golaam's .env on this computer and is never shown again. Keys for chat models are with Accounts &amp; models.</p>
+            <div id="connections-keys"></div>
+          </div>
+          <div class="settings-panel" data-tab="addons" role="tabpanel" hidden>
+            <h3 class="settings-title">Play add-ons</h3>
+            <p class="section-note">Sources Play plays from. Only add ones you trust: an add-on's manifest decides its catalogue and where its streams come from. Golaam bundles none of its own.</p>
+            <div class="section-block">
+              <h3 class="block-label">Installed</h3>
+              <div id="connections-addons" class="setup-rows"></div>
+            </div>
+            <button id="conn-addon-add" class="btn" type="button" aria-expanded="false" aria-controls="conn-addon-install">+ Add an add-on by its address</button>
+            <form id="conn-addon-install" class="play-install conn-addon-form" hidden>
+              <input id="conn-addon-url" type="url" inputmode="url" required
+                     placeholder="https://example.com/manifest.json" aria-label="Add-on manifest URL" />
+              <button class="btn" type="submit">Install</button>
+            </form>
+            <p class="panel-hint" id="conn-addon-hint"></p>
+          </div>
+
+          <!-- The options come from the CLI's engine table, never from this page. -->
+          <div class="settings-panel" data-tab="pictures" role="tabpanel" hidden>
+            <h3 class="settings-title">Pictures</h3>
+            <p class="section-note">Which engine makes pictures, in chat and in Studio alike. What to draw stays in the conversation.</p>
+            <div class="panel-settings">
+              <label class="panel-setting is-wide">
+                <span>Made by</span>
+                <select id="studio-picture-engine"></select>
+              </label>
+              <label class="panel-setting is-wide">
+                <span>Model</span>
+                <select id="studio-picture-model"></select>
+              </label>
+            </div>
+            <p class="panel-hint" id="studio-picture-hint"></p>
+          </div>
+          <!-- The engines come from the CLI; each engine lists its own models, live. -->
+          <div class="settings-panel" data-tab="videos" role="tabpanel" hidden>
+            <h3 class="settings-title">Videos</h3>
+            <p class="section-note">Which engine and model make videos, in chat and in Studio alike. Every video engine is paid, so Golaam asks before each video and says what it will cost.</p>
+            <div class="panel-settings">
+              <label class="panel-setting is-wide">
+                <span>Made by</span>
+                <select id="settings-video-engine"></select>
+              </label>
+              <label class="panel-setting is-wide">
+                <span>Model</span>
+                <select id="settings-video-model"></select>
+              </label>
+            </div>
+            <p class="panel-hint" id="settings-video-hint"></p>
+          </div>
+          <!-- The engines come from the CLI; each lists its models and voices, live. -->
+          <div class="settings-panel" data-tab="voices" role="tabpanel" hidden>
+            <h3 class="settings-title">Voices</h3>
+            <p class="section-note">Which engine, model and voice speak when Golaam reads something aloud: speech it makes in chat, and the speaker under an answer. On Auto, the speaker uses your computer's own voice (free and private). Cloudflare's voices are free; the others ask first. Studio's reels keep their own narration voice.</p>
+            <div class="panel-settings">
+              <label class="panel-setting is-wide">
+                <span>Spoken by</span>
+                <select id="settings-voice-engine"></select>
+              </label>
+              <label class="panel-setting is-wide">
+                <span>Model</span>
+                <select id="settings-voice-model"></select>
+              </label>
+              <label class="panel-setting is-wide">
+                <span>Voice</span>
+                <select id="settings-voice-name"></select>
+              </label>
+            </div>
+            <p class="panel-hint" id="settings-voice-hint"></p>
+          </div>
+
+          <!-- What Golaam remembers: the same files the terminal loads
+               (sections/memory.mjs, routes/memory.mjs). -->
+          <div class="settings-panel" data-tab="memory" role="tabpanel" hidden>
+            <h3 class="settings-title">Memory</h3>
+            <p class="section-note">The same memory in every chat, in background tasks and on your phone. Change or forget anything.</p>
+            <div id="settings-memory" class="memory-panel"></div>
+          </div>
+
+          <!-- When Golaam runs with no chat open, and the heartbeat (board 7;
+               sections/scheduled.mjs, src/services/activity/runner.ts). -->
+          <div class="settings-panel" data-tab="background" role="tabpanel" hidden>
+            <h3 class="settings-title">Background</h3>
+            <p class="section-note">When Golaam can do things with no chat open: scheduled runs, watches, Golaam keeping an eye out, and work you handed off.</p>
+            <div id="settings-background" class="bg-panel"></div>
+          </div>
+
+          <!-- Golaam's own browser (board 19; sections/browser-settings.mjs,
+               src/services/browser/golaamBrowser.ts). -->
+          <div class="settings-panel" data-tab="browser" role="tabpanel" hidden>
+            <h3 class="settings-title">Browser</h3>
+            <p class="section-note">Golaam&rsquo;s own browser, for reading pages and doing things on sites. It is Microsoft Edge with a profile of its own, not your everyday Edge. ChatGPT Web answers through it too.</p>
+            <div id="settings-browser" class="browser-settings"></div>
+          </div>
+
+          <div class="settings-panel" data-tab="permissions" role="tabpanel" hidden>
+            <h3 class="settings-title">Permissions</h3>
+            <p class="section-note">What Golaam may do without asking you first. The Mode picker at the top is the same setting: whichever you change last is what new chats start in.</p>
+            <div class="panel-settings">
+              <label class="panel-setting is-wide">
+                <span>Mode</span>
+                <select id="settings-default-mode">
+                  <option value="default">Ask each time</option>
+                  <option value="acceptEdits">Accept edits</option>
+                  <option value="plan">Plan only</option>
+                  <option value="dontAsk">Never ask (deny)</option>
+                  <option value="bypassPermissions">Bypass permissions</option>
+                </select>
+              </label>
+            </div>
+            <ul class="settings-list">
+              <li><b>Ask each time</b> — Golaam asks before it runs a command or changes a file.</li>
+              <li><b>Accept edits</b> — file edits go ahead; commands still ask.</li>
+              <li><b>Plan only</b> — Golaam reads and plans, and changes nothing.</li>
+              <li><b>Never ask (deny)</b> — anything that would ask is refused.</li>
+              <li><b>Bypass permissions</b> — everything runs without asking. Only for work you would leave running unwatched.</li>
+            </ul>
+            <!-- Your own lasting rules on top of the mode (board "Batch 3, drawn", C; sections/permissions.mjs). -->
+            <div id="settings-rules" class="settings-rules section-block"></div>
+          </div>
+
+          <div class="settings-panel" data-tab="usage" role="tabpanel" hidden>
+            <h3 class="settings-title">Usage</h3>
+            <div id="settings-usage" class="settings-usage"></div>
+            <!-- The spend warning's amount and the providers you pay for (board "Batch 2", C). -->
+            <div id="settings-spend" class="settings-spend section-block"></div>
+            <!-- Your own status line (board "Batch 3, drawn", B; sections/status-line.mjs). -->
+            <div id="settings-status-line" class="settings-spend section-block"></div>
+          </div>
+
+          <!-- What is using the disk. Beside Usage because both answer "what
+               is this costing me" - one in tokens, one in gigabytes. -->
+          <div class="settings-panel" data-tab="storage" role="tabpanel" hidden>
+            <h3 class="settings-title">Storage</h3>
+            <p class="section-note" id="storage-total">Measuring&hellip;</p>
+            <div id="storage-groups" class="storage-groups"></div>
+            <p class="section-note" id="storage-home"></p>
+          </div>
+
+          <!-- How Golaam looks on this computer (board "Titles, panel, theme", 2026-11-26; look.js, routes/look.mjs). -->
+          <div class="settings-panel" data-tab="look" role="tabpanel" hidden>
+            <h3 class="settings-title">Look</h3>
+            <p class="section-note">How Golaam looks on this computer: the page and the app alike.</p>
+            <div class="panel-settings">
+              <label class="panel-setting is-wide">
+                <span>Theme</span>
+                <select id="settings-theme">
+                  <option value="system">Same as this computer</option>
+                  <option value="dark">Dark</option>
+                  <option value="light">Light</option>
+                </select>
+              </label>
+            </div>
+            <p class="section-note">Text size: Ctrl and + / &minus; / 0 (on a Mac, Cmd).</p>
+          </div>
+
+          <div class="settings-panel" data-tab="about" role="tabpanel" hidden>
+            <h3 class="settings-title">This machine</h3>
+            <p class="section-note" id="about-setup-note">What this computer has for Golaam, and what is still missing. /setup-golaam opens the setup with the same list, and /update-golaam gets the newest Golaam.</p>
+            <div class="fs-again" id="setup-again-row"><button type="button" class="btn fs-again-btn" data-open-setup>Run setup again</button><span class="section-note">your AI, about you, these checks</span></div>
+            <div id="settings-setup" class="setup-rows"></div>
+            <p class="section-note">Dictation uses your browser's speech service: Edge sends your voice to Microsoft, Chrome to Google, to turn it into text.</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Applications (board "Applications: find, check, track", 3.1): Job search
+       widened to every application. The id stays "jobs": every link, rail entry
+       and test that opens it keeps working. -->
+  <section id="section-jobs" class="section" hidden aria-label="Applications">
+    <div class="section-inner">
+      <header class="section-head">
+        <span class="section-num">02</span>
+        <h2>Applications</h2>
+        <p class="section-lede">
+          Jobs, internships, admissions and scholarships. Golaam works only for
+          you: no university or company pays it, and your profile stays on this
+          computer.
+        </p>
+      </header>
+
+      <div class="section-block">
+        <h3 class="block-label">You</h3>
+        <div id="jobs-you" class="you-block"></div>
+      </div>
+
+      <!-- The one box and "Here is what I understood" (sections/understand.mjs, step 2b). -->
+      <div class="section-block">
+        <div id="jobs-ask" class="apps-ask-block"></div>
+      </div>
+
+      <div class="section-block">
+        <h3 class="block-label">Job search · works today</h3>
+        <div id="jobs-steps" class="job-steps"></div>
+      </div>
+
+      <!-- Your roads (sections/roads.mjs, step 2c): shown once there is one. -->
+      <div class="section-block" id="jobs-roads-block" hidden>
+        <h3 class="block-label">Your roads</h3>
+        <div id="jobs-roads" class="apps-roads"></div>
+      </div>
+
+      <!-- Found for you (sections/found.mjs, step 4): options as cards, shown once there is a search. -->
+      <div class="section-block" id="jobs-found-block" hidden>
+        <h3 class="block-label">Found for you</h3>
+        <div id="jobs-found" class="apps-found"></div>
+      </div>
+
+      <!-- Tracking (sections/tracking.mjs, step 4): jobs and studies, one tracker; shown once there is a row. -->
+      <div class="section-block" id="jobs-tracking-block" hidden>
+        <h3 class="block-label">Tracking · jobs and studies, one tracker</h3>
+        <div id="jobs-tracking" class="apps-tracking"></div>
+      </div>
+
+      <div class="section-block">
+        <h3 class="block-label">Setup</h3>
+        <div id="jobs-setup" class="setup-rows"></div>
+      </div>
+
+      <div class="section-block">
+        <h3 class="block-label">Commands</h3>
+        <div id="jobs-commands" class="chip-row"></div>
+      </div>
+    </div>
+  </section>
+
+  <section id="section-reach" class="section" hidden aria-label="Reach and research">
+    <div class="section-inner">
+      <header class="section-head">
+        <span class="section-num">03</span>
+        <h2>Reach &amp; research</h2>
+        <p class="section-lede">
+          Read what the ordinary tools cannot. A page that answers a 403, a
+          login wall or a bot check is routed around rather than given up on.
+        </p>
+      </header>
+
+      <div class="section-block">
+        <h3 class="block-label">Setup</h3>
+        <div id="reach-setup" class="setup-rows"></div>
+      </div>
+
+      <div class="section-block">
+        <h3 class="block-label">Commands</h3>
+        <div id="reach-commands" class="chip-row"></div>
+        <p class="section-note" id="reach-note"></p>
+      </div>
+
+      <!-- Research runs as a detached job, so it survives a model switch, a
+           Stop, and this tab being closed. The start box (board "Research
+           start box", S1a: the user chose a box of its own over "the composer
+           is the one place you type"); /research in the composer starts the
+           same run with the same choices. -->
+      <div class="section-block">
+        <h3 class="block-label">Research</h3>
+        <div class="research-start">
+          <!-- What it makes (board "Literature review"): a report, or a literature review (always Proper, academic only). -->
+          <div id="research-kind" class="research-depth research-kind" role="radiogroup" aria-label="What kind">
+            <button type="button" role="radio" data-kind="report" aria-checked="true">Report</button>
+            <button type="button" role="radio" data-kind="review" aria-checked="false">Literature review</button>
+            <button type="button" role="radio" data-kind="paper" aria-checked="false">Paper draft</button>
+          </div>
+          <input id="research-topic" class="research-topic" type="text" autocomplete="off"
+                 placeholder="What do you want to know? e.g. how lithium batteries wear out"
+                 aria-label="What do you want to know?">
+          <div class="research-row">
+            <div id="research-depth" class="research-depth" role="radiogroup" aria-label="How deep">
+              <button type="button" role="radio" data-depth="quick" aria-checked="true">Quick</button>
+              <button type="button" role="radio" data-depth="proper" aria-checked="false">Proper</button>
+            </div>
+            <!-- S2a: kept from the old Golaam. Auto: your Serper or Exa key, else the free web search. -->
+            <label class="research-engine-pick" id="research-engine-pick">
+              <span>Search with</span>
+              <select id="research-engine">
+                <option value="auto" selected>Auto</option>
+                <option value="serper">Serper — keywords</option>
+                <option value="exa">Exa — meaning</option>
+              </select>
+            </label>
+            <!-- A literature review's references, in place of "Search with" (the web is not searched). -->
+            <label class="research-engine-pick" id="research-style-pick" hidden>
+              <span>References</span>
+              <select id="research-style">
+                <option value="apa" selected>APA</option>
+                <option value="mla">MLA</option>
+                <option value="chicago">Chicago</option>
+                <option value="harvard">Harvard</option>
+                <option value="ieee">IEEE</option>
+              </select>
+            </label>
+          </div>
+          <!-- How it is narrowed (board "Narrow a research"): a chip on is gold; the place opens a small box. -->
+          <div id="research-narrow" class="research-narrow" role="group" aria-label="Narrow it">
+            <button type="button" class="research-chip" data-narrow="lastYear" aria-pressed="false">+ Only the last year</button>
+            <button type="button" class="research-chip" data-narrow="academic" aria-pressed="false">+ Academic sources only</button>
+            <button type="button" class="research-chip" data-narrow="place" aria-pressed="false">+ A language or country</button>
+          </div>
+          <div id="research-place-box" class="research-place-box" hidden>
+            <label for="research-place">A language or country</label>
+            <input id="research-place" class="research-place" type="text" maxlength="80" autocomplete="off" placeholder="e.g. Bangladesh, or Bengali">
+          </div>
+          <!-- Their own links and files (board "Research with your own sources"): closed until wanted. -->
+          <button type="button" id="research-own-toggle" class="link-btn research-own-toggle" aria-controls="research-own" aria-expanded="false">+ My own links or files</button>
+          <div id="research-own" class="research-own" hidden>
+            <label for="research-own-links">Links it must read, one a line</label>
+            <textarea id="research-own-links" class="research-own-links" rows="3" spellcheck="false" placeholder="https://…"></textarea>
+            <div class="research-own-row">
+              <button type="button" id="research-own-pick" class="btn">Add files…</button>
+              <input type="file" id="research-own-input" multiple hidden accept=".pdf,.docx,.pptx,.xlsx,.txt,.md,.markdown,.csv">
+              <span id="research-own-files" class="research-own-files"></span>
+            </div>
+            <p class="research-hint">PDF, Word, PowerPoint, Excel or text. A long file is read in parts, up to about 40 pages.</p>
+          </div>
+          <div class="research-row">
+            <span class="research-cost" id="research-cost"></span>
+            <button type="button" id="research-start" class="btn primary">Start</button>
+          </div>
+          <p class="research-hint" id="research-hint"></p>
+        </div>
+
+        <!-- "Delete all", not "Clear list". Studio's button forgets an index
+             and every video survives; this one removes report folders from
+             disk. Two different acts must not share a word. -->
+        <!-- The library (board "After a research is done"): search inside every report; by kind. -->
+        <div class="research-library">
+          <input id="research-search" class="research-topic" type="search" autocomplete="off"
+                 placeholder="Search your reports…" aria-label="Search your reports">
+          <div id="research-kinds" class="research-narrow" role="group" aria-label="Which kind">
+            <button type="button" class="research-chip is-on" data-kind-filter="all" aria-pressed="true">All</button>
+            <button type="button" class="research-chip" data-kind-filter="report" aria-pressed="false">Reports</button>
+            <button type="button" class="research-chip" data-kind-filter="review" aria-pressed="false">Literature reviews</button>
+            <button type="button" class="research-chip" data-kind-filter="paper" aria-pressed="false">Paper drafts</button>
+          </div>
+        </div>
+        <h3 class="block-label">
+          Runs
+          <button id="research-clear" class="link-btn danger" type="button"
+                  title="Deletes every run and its report from disk."
+                  hidden>Delete all</button>
+        </h3>
+        <div id="research-jobs" class="render-list"></div>
+        <!-- Two ticked: asked about together, in a new chat. -->
+        <div id="research-compare" class="research-compare" hidden>
+          <button type="button" id="research-ask-two" class="btn primary">Ask about these two</button>
+          <span class="research-hint">opens a chat with both reports</span>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- A bot's routines, beside its chat (board 2). -->
+  <aside id="bot-routines" class="bot-routines" hidden aria-label="Routines"></aside>
+
+  <form id="composer" class="composer" autocomplete="off" enctype="multipart/form-data">
+    <!-- Slash-command autocomplete. Above the composer, like the terminal's own
+         menu, so the list grows upward and never covers what you are typing. -->
+    <div id="cmd-menu" class="cmd-menu" hidden role="listbox" aria-label="Slash commands"></div>
+    <!-- Ctrl+R: search what you sent, just above the box (board "Batch 1", B; sections/sent-search.mjs). -->
+    <div id="sent-pop" class="history-pop sent-pop" role="dialog" aria-label="Search what you sent" hidden></div>
+    <div id="attachments-tray" class="attachments-tray" hidden></div>
+    <!-- Once per chat past 85% (board "Batch 1", A; sections/context.mjs). -->
+    <div id="context-notice" class="context-notice" role="status" hidden></div>
+    <!-- Once past your amount, once a day or month (board "Batch 2", C). -->
+    <div id="spend-notice" class="context-notice" role="status" hidden></div>
+    <!-- /btw: a side question's answer, never added to the chat (board "Batch 1", C; sections/btw.mjs). -->
+    <div id="btw-card" class="btw-card" role="status" aria-live="polite" hidden></div>
+    <!-- Welcome back, after an hour away (board "Batch 1", E; sections/welcome.mjs). -->
+    <div id="welcome-card" class="btw-card welcome-card" role="status" hidden></div>
+
+    <!-- Working in: the folder this chat works in (sections/workspace.mjs). A new chat
+         starts in ~/Golaam; a folder is chosen here, before the first message. -->
+    <div class="workspace-bar">
+      <button id="workspace-chip" class="workspace-chip" type="button" aria-haspopup="listbox" aria-expanded="false"></button>
+      <div id="workspace-menu" class="workspace-menu" role="listbox" aria-label="Choose the folder this chat works in" hidden></div>
+      <!-- Off the record: on a fresh chat only, before the first message (board "One Golaam", step 3; sections/off-record.mjs). -->
+      <button id="off-record-chip" class="workspace-chip off-record-chip" type="button" aria-pressed="false"></button>
+      <!-- In a Studio project's chat: shows or tucks the project's work beside it (sections/project-dock.mjs). -->
+      <button id="project-work-chip" class="workspace-chip project-work-chip" type="button" aria-pressed="false" hidden></button>
+    </div>
+    <!-- In a bot's chat (where the folder bar is hidden): shows or tucks its routines beside it, the way a Studio
+         project's chip shows its work (board "Titles, panel, theme", round 2, B; sections/bot-chat.mjs). -->
+    <div id="routines-bar" class="workspace-bar routines-bar" hidden>
+      <button id="bot-routines-btn" class="workspace-chip routines-chip" type="button" aria-pressed="false" aria-controls="bot-routines"></button>
+    </div>
+    <p id="off-record-line" class="off-record-line" role="status" hidden></p>
+    <div class="composer-row">
+      <label class="icon-btn paperclip" title="Attach files">
+        <input id="file-input" type="file" multiple hidden />
+        <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
+          <path d="M21 11l-8.5 8.5a5 5 0 01-7.07-7.07L13.41 4.46a3.5 3.5 0 014.95 4.95L10.83 16.95a2 2 0 01-2.83-2.83l6.95-6.95" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+      </label>
+      <textarea
+        id="input"
+        rows="1"
+        placeholder="Message golaam…   (Enter to send, Shift+Enter for newline)"
+      ></textarea>
+      <!-- Dictation, with the browser's own speech (sections/dictation.mjs).
+           Hidden in a browser that has none (Firefox), so no button that cannot
+           work is shown. -->
+      <button id="mic" class="icon-btn mic" type="button" title="Dictate (or hold Ctrl+Shift+Space)" aria-label="Dictate" hidden>
+        <svg class="mic-idle" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
+          <rect x="9" y="3" width="6" height="11" rx="3" fill="none" stroke="currentColor" stroke-width="2"/>
+          <path d="M5 11a7 7 0 0014 0M12 18v3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+        </svg>
+        <svg class="mic-stop" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2" fill="currentColor"/></svg>
+      </button>
+      <button id="send" class="icon-btn primary" type="submit" title="Send" disabled>
+        <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
+          <path d="M5 12h14M13 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+      </button>
+      <!-- Replaces the send button while a turn runs, rather than sitting beside
+           it: two enabled buttons in one corner invites sending when you meant
+           to stop. type=button so it never submits the composer. -->
+      <button id="stop" class="icon-btn stop" type="button" title="Stop generating" hidden>
+        <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
+          <rect x="7" y="7" width="10" height="10" rx="2" fill="currentColor"/>
+        </svg>
+      </button>
+    </div>
+  </form>
+
+  <!-- Plan usage. A strip rather than a header icon: the numbers are the point,
+       and a bar you have to click to read is a worse trade than one line of
+       text. Still a button — the breakdown, resets and per-model rows do not
+       fit here and open in a panel above it. Hidden until the first read
+       answers, so a provider with nothing to report shows nothing. -->
+
+  <!-- Plan usage — a bottom-pinned glass card, the pattern the reference site
+       uses for its own bottom-pinned surface: `fixed`, inset from the edges,
+       rounded, backdrop-blurred, with an accent-tinted hairline. Sits BELOW the
+       composer at the bottom of the window, which is what a status strip is.
+
+       Strip and panel are one surface: the detail expands upward out of the
+       strip that opens it, sharing its edge and background, rather than
+       arriving as a separate card. -->
+  <div id="usage-dock" class="usage-dock status-bar">
+    <div id="usage-panel" class="usage-panel" role="region" aria-label="Plan usage detail" hidden>
+      <div class="up-inner">
+        <h3 id="up-title"></h3>
+        <div class="up-plan" id="up-plan"></div>
+        <div id="up-rows"></div>
+        <p class="up-note" id="up-note" hidden></p>
+        <div class="up-foot">
+          <span>This session</span>
+          <b id="up-session"></b>
+        </div>
+      </div>
+    </div>
+    <!-- Context: what fills this chat (/context, or the chip; sections/context.mjs). -->
+    <div id="context-panel" class="usage-panel context-panel" role="region" aria-label="Context" hidden></div>
+    <!-- /stats: your usage at a glance (board "Batch 1", D; sections/stats.mjs). -->
+    <div id="stats-panel" class="usage-panel context-panel stats-panel" role="region" aria-label="Your usage" hidden></div>
+    <!-- /files: the files in this chat (board "Batch 2, drawn", E; sections/chat-files.mjs). -->
+    <div id="files-panel" class="usage-panel context-panel files-panel" role="region" aria-label="Files in this chat" hidden></div>
+    <!-- /keybindings: the page's keys (board "Batch 3, drawn", D; sections/keybindings.mjs). -->
+    <div id="keys-panel" class="usage-panel context-panel keys-panel" role="region" aria-label="The page's keys" hidden></div>
+    <!-- Activity: what Golaam is doing in the background, and what it needs from you
+         (sections/activity.mjs). Rises from the pill at the left of the bar. -->
+    <section id="activity-card" class="activity-card" aria-label="Activity" hidden></section>
+    <!-- The connections card, the same shape as the usage card beside it: whether
+         everything works, what needs you, and a row per page of Connect. -->
+    <div id="conn-pop" class="usage-panel conn-pop" role="region" aria-label="Connections" hidden>
+      <div class="up-inner">
+        <div class="conn-pop-head"><span id="conn-pop-dot" class="conn-dot"></span><span id="conn-pop-where" class="conn-where" aria-hidden="true"></span><h3 id="conn-pop-title">Connections</h3></div>
+        <p id="conn-pop-checked" class="conn-pop-checked">Checking…</p>
+        <div id="conn-pop-needs"></div>
+        <div id="conn-pop-rows" class="conn-pop-rows"></div>
+        <button id="conn-pop-open" class="conn-pop-open" type="button">All settings <span aria-hidden="true">›</span></button>
+      </div>
+    </div>
+    <div class="status-row">
+    <!-- This chat's colour, before the Golaam chip (board "Batch 3, drawn", A; /color). -->
+    <span id="chat-color-dot" class="chat-color-dot" hidden></span>
+    <button id="activity-pill" class="activity-pill" type="button" aria-expanded="false" aria-controls="activity-card" hidden></button>
+    <button id="usage-strip" class="usage-strip" type="button"
+            aria-expanded="false" aria-controls="usage-panel" aria-label="Plan usage">
+      <span class="us-plan" id="us-plan"></span>
+      <span class="us-buckets" id="us-buckets"></span>
+      <span class="us-spacer"></span>
+      <span class="us-session" id="us-session"></span>
+      <svg class="us-caret" viewBox="0 0 24 24" width="11" height="11" aria-hidden="true">
+        <path d="M6 15l6-6 6 6" fill="none" stroke="currentColor" stroke-width="2.4"
+              stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+    </button>
+    <!-- How full this chat is; hidden until its first answer (board "Batch 1", A). -->
+    <button id="context-chip" class="context-chip" type="button" aria-expanded="false" aria-controls="context-panel" hidden></button>
+    <!-- What the providers you pay for cost, once one has spent (board "Batch 2", C; sections/spend.mjs). -->
+    <button id="spend-chip" class="context-chip" type="button" data-open-settings="usage" title="Spend warning: Settings › Usage" hidden></button>
+    <button id="status-line-part" class="status-line-part" type="button" data-open-settings="usage" title="Your status line: Settings › Usage" hidden></button>
+    <span class="status-spacer"></span>
+    <button id="status-connections" class="status-btn" type="button" aria-expanded="false" aria-controls="conn-pop" title="Connections">
+      <span id="status-connections-dot" class="conn-dot"></span><span id="status-connections-where" class="conn-where" aria-hidden="true"></span><span id="status-connections-label">Connections</span>
+    </button>
+    <button id="status-settings" class="status-btn icon" type="button" title="Settings" aria-label="Settings">
+      <svg viewBox="0 0 24 24" width="13" height="13" aria-hidden="true"><circle cx="12" cy="12" r="3" fill="none" stroke="currentColor" stroke-width="1.9"/><path d="M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 11-2.83 2.83l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 11-4 0v-.09A1.65 1.65 0 009 19.4a1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 11-2.83-2.83l.06-.06a1.65 1.65 0 00.33-1.82 1.65 1.65 0 00-1.51-1H3a2 2 0 110-4h.09A1.65 1.65 0 004.6 9a1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 112.83-2.83l.06.06a1.65 1.65 0 001.82.33H9a1.65 1.65 0 001-1.51V3a2 2 0 114 0v.09a1.65 1.65 0 001 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 112.83 2.83l-.06.06a1.65 1.65 0 00-.33 1.82V9a1.65 1.65 0 001.51 1H21a2 2 0 110 4h-.09a1.65 1.65 0 00-1.51 1z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    </button>
+    </div>
+  </div>
+
+
+  <!-- One last look: a background task's request, waiting for a decision. -->
+  <div id="review-overlay" class="review-overlay" hidden></div>
+
+  <!-- Approval prompt for `default` permission mode. The CLI is blocked on the
+       answer, so this is modal on purpose: any other click would leave a turn
+       hanging behind a dialog the user had wandered away from. -->
+  <!-- One creation, full size, with everything known about it. A dialog and
+       not a panel inside the popover: 216px cannot hold a picture and its
+       story, which is the one real cost of keeping the gallery there. -->
+  <div id="made-overlay" class="perm-overlay" hidden>
+    <div class="made-dialog" role="dialog" aria-modal="true" aria-label="About this file">
+      <header class="made-bar">
+        <!-- Back to the list, not just close: the dialog is opened FROM the
+             popover, and closing it leaves you nowhere. -->
+        <button type="button" id="made-back" class="made-back" aria-label="Back to the list">&#8592;</button>
+        <strong id="made-title" class="made-title"></strong>
+        <button type="button" id="made-close" class="made-close" aria-label="Close">&#10005;</button>
+      </header>
+      <div id="made-stage" class="made-stage"></div>
+      <div class="made-facts">
+        <span class="made-k">Prompt</span>
+        <p id="made-prompt" class="made-prompt"></p>
+        <dl id="made-dl" class="made-dl"></dl>
+        <div class="made-acts">
+          <button type="button" id="made-copy" class="btn ghost">Copy path</button>
+          <button type="button" id="made-reveal" class="btn ghost">Show in folder</button>
+          <button type="button" id="made-delete" class="btn ghost made-danger">Delete</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="perm-overlay" class="perm-overlay" hidden>
+    <div class="perm-dialog" role="dialog" aria-modal="true" aria-labelledby="perm-title">
+      <h2 id="perm-title">Golaam wants to run a tool</h2>
+      <!-- The tool name is the headline FACT, so it is a pill of its own rather
+           than dim label text: which tool wants to run is what you decide on. -->
+      <div class="perm-tool" id="perm-tool-name"></div>
+      <pre id="perm-input" class="perm-input"></pre>
+      <div class="perm-actions">
+        <button id="perm-deny" class="btn" type="button">Deny</button>
+        <button id="perm-allow" class="btn primary" type="button">Allow</button>
+      </div>
+      <p class="perm-hint"><span class="trust-key">Esc</span> to deny · <span class="trust-key">Ctrl+Enter</span> to allow</p>
+    </div>
+  </div>
+
+  <!-- The model failed (board "when a model fails" 1; sections/approvals.mjs):
+       why, then try again / another model / another provider / stop. -->
+  <div id="fb-overlay" class="perm-overlay" hidden>
+    <div class="perm-dialog fb-dialog" role="dialog" aria-modal="true" aria-labelledby="fb-title">
+      <div class="eyebrow">the model failed</div>
+      <h2 id="fb-title">Nothing was answered</h2>
+      <div class="perm-tool" id="fb-failed"></div>
+      <p class="fb-cause" id="fb-cause"></p>
+      <div class="fb-options" id="fb-options"></div>
+      <div class="perm-actions">
+        <button id="fb-dismiss" class="btn" type="button">Dismiss</button>
+      </div>
+      <p class="perm-hint">Esc to dismiss</p>
+    </div>
+  </div>
+
+  <!-- Add a provider (board "golaam-next: every provider" 2-3; sections/provider-picker.mjs). -->
+  <!-- The first setup (sections/first-setup.mjs): a full window over the page, under the dialogs it opens. -->
+  <div id="first-setup" class="first-setup" role="dialog" aria-modal="true" aria-label="Set up Golaam" hidden><div class="fs-body"></div></div>
+
+  <div id="pv-overlay" class="perm-overlay" hidden>
+    <div class="perm-dialog pv-dialog" role="dialog" aria-modal="true" aria-labelledby="pv-heading">
+      <div class="pv-top">
+        <h2 id="pv-heading">Add a provider</h2>
+        <button id="pv-close" class="link-btn" type="button">Close</button>
+      </div>
+      <input id="pv-search" class="pv-search" type="search" placeholder="Search every provider" aria-label="Search providers" autocomplete="off" spellcheck="false">
+      <div id="pv-list" class="fb-options pv-list"></div>
+      <div id="pv-detail" class="pv-detail" hidden></div>
+      <p class="perm-hint">Esc to close</p>
+    </div>
+  </div>
+
+  <div id="drop-overlay" class="drop-overlay" hidden>
+    <div>Drop files to attach</div>
+  </div>
+
+  <script src="/chat.js" type="module"></script>
+</body>
+</html>

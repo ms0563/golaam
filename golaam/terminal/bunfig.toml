@@ -1,0 +1,3 @@
+[test]
+# The network lock first: no test may reach past this machine (../test-network-lock.ts).
+preload = ["./test-home.ts"]

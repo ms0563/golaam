@@ -1,0 +1,17 @@
+{
+  // The code ported from the old Golaam, checked as the old Golaam checked it
+  // (strict off): upstream's generated chatgptWeb/upstream files are never
+  // hand-edited, and they only pass non-strict.
+  //   ../../node_modules/.bin/tsgo -p golaam/src/tsconfig.json
+  "compilerOptions": {
+    "target": "ES2023",
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "allowImportingTsExtensions": true,
+    "noEmit": true,
+    "strict": false,
+    "skipLibCheck": true,
+    "types": ["bun"]
+  },
+  "include": ["services/**/*.ts", "utils/**/*.ts", "*.ts"]
+}

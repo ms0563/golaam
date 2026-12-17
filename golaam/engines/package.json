@@ -1,0 +1,9 @@
+{
+  "name": "@golaam/engines",
+  "private": true,
+  "type": "module",
+  "description": "Golaam's picture, video and voice engines (from the old Golaam's own src/services/engines), for Settings and the Make* tools.",
+  "dependencies": {
+    "sharp": "^0.35.5"
+  }
+}

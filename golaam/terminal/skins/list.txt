@@ -1,0 +1,1 @@
+golaam=Gold,golaam-night=Night,golaam-monsoon=Monsoon,golaam-terracotta=Terracotta,golaam-indigo=Indigo,golaam-paper=Paper,golaam-jamdani=Jamdani,system=Follow my terminal

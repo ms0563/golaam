@@ -1,0 +1,6 @@
+# Tests run from each folder (src, web-ui, terminal, ...), whose own bunfig.toml
+# loads a throwaway home and the network lock. Run from here, none would load and
+# a test would use the real ~/.golaam-next (seen 2026-10-15: research tests made
+# job folders there). So, as at the repo root, nothing runs from here.
+[test]
+root = "./do-not-run-tests-from-here"

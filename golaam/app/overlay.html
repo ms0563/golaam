@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Golaam is browsing</title>
+<!--
+  The Golaam app's layer over the real browser while Golaam browses (board "App browser panel", 2):
+  a click or a scroll reaches nothing of the page; it shows the note, and Take control hands the page
+  to the person (overlay-preload.cjs → the page's own Take control). Golaam's tokens and the family's
+  primary button (DESIGN.md, style.css .browser-primary), dark and light.
+-->
+<style>
+  :root { --bg-elev: #16181d; --text: #e7e9ee; --hairline: rgba(255,255,255,.09); --accent: #c97a3a; --on-accent: #16110c;
+    --sheen: linear-gradient(160deg, rgba(255,255,255,.055), rgba(255,255,255,.02)); --shadow-float: 0 16px 44px rgba(0,0,0,.5); }
+  @media (prefers-color-scheme: light) { :root { --bg-elev: #ffffff; --text: #1f1f1f; --hairline: rgba(0,0,0,.08); --accent: #9a4e12; --on-accent: #ffffff;
+    --sheen: linear-gradient(160deg, rgba(255,255,255,.9), rgba(255,255,255,.55)); --shadow-float: 0 12px 36px rgba(60,50,40,.16); } }
+  html, body { margin: 0; height: 100%; background: transparent; overflow: hidden; cursor: default;
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif; }
+  .note { position: absolute; left: 50%; bottom: 20px; transform: translate(-50%, 6px) scale(.98); opacity: 0; pointer-events: none;
+    display: flex; align-items: center; gap: 12px; padding: 10px 10px 10px 14px; white-space: nowrap; font-size: 13px; color: var(--text);
+    background: var(--bg-elev); background-image: var(--sheen); border: 1px solid var(--hairline); border-radius: 14px; box-shadow: var(--shadow-float);
+    transition: opacity 200ms cubic-bezier(.2,.8,.2,1), transform 200ms cubic-bezier(.2,.8,.2,1); }
+  .note.shown { opacity: 1; transform: translate(-50%, 0) scale(1); pointer-events: auto; }
+  button { height: 30px; border-radius: 10px; padding: 0 11px; font: inherit; font-size: 12.5px; font-weight: 600; cursor: pointer;
+    border: 1px solid var(--accent); background: var(--accent); color: var(--on-accent); }
+  button:active { transform: translateY(1px); }
+  button:focus-visible { outline: none; box-shadow: 0 0 0 2px var(--bg-elev), 0 0 0 4px color-mix(in srgb, var(--accent) 65%, transparent); }
+  @media (prefers-reduced-motion: reduce) { .note { transition: opacity 200ms; transform: translate(-50%, 0); } }
+</style>
+</head>
+<body>
+<div class="note" role="status" aria-live="polite">
+  <span>Golaam is browsing. Take control to use the page.</span>
+  <button type="button">Take control</button>
+</div>
+<script>
+  const note = document.querySelector('.note');
+  let hide = null;
+  const show = () => { note.classList.add('shown'); clearTimeout(hide); hide = setTimeout(() => note.classList.remove('shown'), 4000); };
+  // Nothing of the page under it is reached: a press or a scroll only shows the note.
+  // (Measured: a click that only brings the window to the front reaches no page, this one included;
+  // the next click is heard and shows the note. Nothing reaches the page under it either way.)
+  addEventListener('pointerdown', e => { if (!e.target.closest('button')) { e.preventDefault(); show(); } });
+  addEventListener('wheel', e => { e.preventDefault(); show(); }, { passive: false });
+  document.querySelector('button').addEventListener('click', () => { note.classList.remove('shown'); window.golaamOverlay.takeControl(); });
+</script>
+</body>
+</html>

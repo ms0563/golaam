@@ -1,0 +1,17 @@
+{
+  "$schema": "https://json.schemastore.org/tsconfig",
+  "extends": "../../packages/tui/tsconfig.json",
+  "compilerOptions": {
+    "noEmit": true,
+    "resolveJsonModule": true,
+    "typeRoots": ["../../packages/tui/node_modules/@types"],
+    "types": ["bun"],
+    // For the typecheck only: at run time the terminal hands these to its plugins.
+    "paths": {
+      "@opentui/*": ["../../packages/tui/node_modules/@opentui/*"],
+      "solid-js": ["../../packages/tui/node_modules/solid-js"],
+      "solid-js/*": ["../../packages/tui/node_modules/solid-js/*"]
+    }
+  },
+  "include": ["*.ts", "*.tsx"]
+}

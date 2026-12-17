@@ -1,0 +1,21 @@
+{
+  "plugin": [
+    "./golaam-terminal.tsx"
+  ],
+  "plugin_enabled": {
+    "internal:home-tips": false,
+    "internal:home-footer": false,
+    "internal:sidebar-footer": false
+  },
+  "keybinds": {
+    "agent_cycle": "none",
+    "agent_cycle_reverse": "none",
+    "session_rename": "<leader>w",
+    "tips_toggle": "none",
+    "session_queued_prompts": "<leader>p",
+    "session_background": "<leader>d",
+    "input_undo": "ctrl+-,super+z,alt+z",
+    "input_redo": "ctrl+.,super+shift+z,alt+shift+z",
+    "input_delete_line": "ctrl+shift+d,alt+shift+k"
+  }
+}

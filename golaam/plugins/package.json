@@ -1,0 +1,11 @@
+{
+  "name": "@golaam/plugins",
+  "private": true,
+  "type": "module",
+  "description": "Golaam's OpenCode plugins (memory, the Make* tools). zod pinned to OpenCode's own version (its root package.json catalog), so OpenCode reads the tools' inputs as its own.",
+  "dependencies": {
+    "clawpdf": "0.3.2",
+    "fflate": "0.8.3",
+    "zod": "4.1.8"
+  }
+}

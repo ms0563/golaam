@@ -1,0 +1,4 @@
+# A throwaway golaam-next home and the network lock, also when the tests run from this folder
+# (found 2026-10-23: run from here, they read the real ~/.golaam-next keys; from providers/ they did not).
+[test]
+preload = ["../test-home.ts"]
