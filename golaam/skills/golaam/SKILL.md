@@ -115,6 +115,7 @@ submitted or deleted. Everything stays on their computer.
   Bypass permissions (nothing asks).
 - Cards: Ctrl+Enter says yes once ready, Esc says no; Enter never says yes. Always allow keeps a narrow rule;
   Never refuses in every mode (Settings › Permissions, /permissions).
+- A command Golaam can't read whole asks each time, never with Always allow (Bypass aside).
 - Always asked, every mode, Bypass too: sending email, a browser step for real, keeping a learned way; in Bypass,
   a step on a site you're signed in to. Background work waits at One last look.
 

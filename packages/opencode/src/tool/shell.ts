@@ -20,6 +20,7 @@ import { Plugin } from "@/plugin"
 import { ChildProcess } from "effect/unstable/process"
 import { ChildProcessSpawner } from "effect/unstable/process/ChildProcessSpawner"
 import { ShellPrompt, type Parameters } from "./shell/prompt"
+import { actsUnnamed, readable, WHOLE_LINE } from "./shell/unnamed"
 import { BashArity } from "@/permission/arity"
 
 export { Parameters } from "./shell/prompt"
@@ -381,6 +382,7 @@ export const ShellTool = Tool.define(
       ps: boolean,
       shell: string,
       instance: InstanceContext,
+      again?: Node,
     ) {
       const scan: Scan = {
         dirs: new Set<string>(),
@@ -408,6 +410,19 @@ export const ShellTool = Tool.define(
           scan.patterns.add(source(node))
           scan.always.add(BashArity.prefix(tokens).join(" ") + " *")
         }
+      }
+
+      // golaam: a line that acts beyond the programs it names is asked about whole, each time (shell/unnamed.ts).
+      for (const node of again ? commands(again) : []) {
+        const tokens = parts(node).map((item) => item.text)
+        if (tokens.length && !CWD.has(tokens[0].toLowerCase())) {
+          scan.patterns.add(source(node))
+          scan.always.add(BashArity.prefix(tokens).join(" ") + " *")
+        }
+      }
+      if (actsUnnamed(again ?? root, ps, envValue, shellKind === "cmd")) {
+        scan.patterns.add(WHOLE_LINE + root.text.trim())
+        scan.always.clear()
       }
 
       return scan
@@ -622,7 +637,13 @@ export const ShellTool = Tool.define(
                   const tree = yield* Effect.acquireRelease(parse(params.command, ps), (tree) =>
                     Effect.sync(() => tree.delete()),
                   )
-                  const scan = yield* collect(tree.rootNode, cwd, ps, shell, instanceCtx)
+                  const again =
+                    ps && tree.rootNode.hasError
+                      ? yield* Effect.acquireRelease(parse(readable(params.command), ps), (tree) =>
+                          Effect.sync(() => tree.delete()),
+                        )
+                      : undefined
+                  const scan = yield* collect(tree.rootNode, cwd, ps, shell, instanceCtx, again?.rootNode)
                   if (!containsPath(cwd, instanceCtx)) scan.dirs.add(cwd)
                   yield* ask(ctx, scan, params)
                 }),
