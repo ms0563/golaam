@@ -414,8 +414,8 @@ const TOAST_CLSID = '{9D1A364A-1748-4317-BD1C-1B80FD8BE3C8}';
 
 /**
  * Golaam's Start entry, not Electron's (Windows, 2026-11-26; measured with a throwaway Electron). Electron's
- * program is no longer edited (brand.cjs), and at each start's first notification Electron writes its own Start
- * entry named after the PROGRAM ("Electron.lnk"), which Start then lists. `links`: the Start folder's shortcuts
+ * program is no longer edited (brand.cjs), and whenever its notifications part is made Electron writes its own Start
+ * entry (start-entry.cjs watches for it) named after the PROGRAM ("Electron.lnk"), which Start then lists. `links`: the Start folder's shortcuts
  * ({ file, target, appUserModelId, toastActivatorClsid }). Golaam's own entries (any other shortcut to this
  * program: the installer's "Golaam" or "Golaam Next") are GIVEN the app id and the number; Electron's, at this
  * program, is REMOVED, but only when Golaam has an entry of its own (else it is the one way back in from Start).
@@ -456,4 +456,9 @@ function savedTheme(readFile) {
   try { return themeSourceFrom(JSON.parse(readFile())?.theme); } catch { return 'system'; }
 }
 
-module.exports = { APP_ID, TOAST_CLSID, startEntryPlan, taskbarDetails, loginWords, loginNoteScript, createPopupGate, POPUP_MS, TAB_CRASHES, downloadWords, serverFate, WATCH_MS, STOPPED_GRACE_MS, RESTARTS, createStrikes, PAGE_TRIES, pageWords, pageGone, loadFailed, installerCommand, installerAt, findBun, pidAlive, startWords, START_BUTTONS, permissionFor, guardPermissions, appMenu, zoomKey, zoomStep, windowRect, DESKTOP_WIDTH, sameSecret, tabAddress, downloadFolder, cookieAddresses, cookieMatcher, electronCookie, freePath, plainUserAgent, isRect, isShown, zoomFor, topbarFrom, themeSourceFrom, savedTheme };
+/** Whether a notification can be shown. Every Windows this Electron runs on can; asked there, it writes its own Start entry (start-entry.cjs). */
+function canTell(platform, isSupported) {
+  return platform === 'win32' || isSupported();
+}
+
+module.exports = { APP_ID, TOAST_CLSID, startEntryPlan, canTell, taskbarDetails, loginWords, loginNoteScript, createPopupGate, POPUP_MS, TAB_CRASHES, downloadWords, serverFate, WATCH_MS, STOPPED_GRACE_MS, RESTARTS, createStrikes, PAGE_TRIES, pageWords, pageGone, loadFailed, installerCommand, installerAt, findBun, pidAlive, startWords, START_BUTTONS, permissionFor, guardPermissions, appMenu, zoomKey, zoomStep, windowRect, DESKTOP_WIDTH, sameSecret, tabAddress, downloadFolder, cookieAddresses, cookieMatcher, electronCookie, freePath, plainUserAgent, isRect, isShown, zoomFor, topbarFrom, themeSourceFrom, savedTheme };

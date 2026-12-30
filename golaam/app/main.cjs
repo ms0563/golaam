@@ -23,6 +23,7 @@ const { app, BrowserWindow, Menu, Notification, Tray, WebContentsView, dialog, i
 const { pathToFileURL } = require('node:url');
 const { trayMenu, needsDot, paintDot } = require('./tray.cjs');
 const rules = require('./rules.cjs');
+const { createStartEntry } = require('./start-entry.cjs');
 const crypto = require('node:crypto');
 const fs = require('node:fs');
 const http = require('node:http');
@@ -44,7 +45,7 @@ if (!app.requestSingleInstanceLock()) {
 app.setPath('userData', path.join(HOME, 'app'));
 // Windows names a notification by its app's id: Golaam's, not "Electron".
 if (process.platform === 'win32') app.setAppUserModelId(rules.APP_ID);
-// And by one fixed number, which Golaam's Start entry carries too (tidyStart): Electron makes a new one each start.
+// And by one fixed number, which Golaam's Start entry carries too (start-entry.cjs): Electron makes a new one each start.
 if (process.platform === 'win32') app.setToastActivatorCLSID(rules.TOAST_CLSID);
 // Chromium listens on 127.0.0.1 only; the port is free and written to DevToolsActivePort.
 app.commandLine.appendSwitch('remote-debugging-port', '0');
@@ -507,42 +508,15 @@ function forget() {
   } catch { /* gone already */ }
 }
 
-/**
- * Start lists Golaam by its own entry, not "Electron" (Windows; rules.cjs startEntryPlan, measured 2026-11-26):
- * Golaam's entry is given the app's id and notification number, and the entry Electron writes for itself at
- * this program (at a start's first notification) is removed. Run at start and after that first notification.
- */
-function tidyStart() {
-  if (process.platform !== 'win32') return;
-  try {
-    const dir = path.join(app.getPath('appData'), 'Microsoft', 'Windows', 'Start Menu', 'Programs');
-    // A path in its long form: Windows may keep a folder short (RUNNER~1) in a shortcut (install.ps1 Get-LongPath).
-    const long = p => { try { return fs.realpathSync.native(p); } catch { return p; } };
-    const links = fs.readdirSync(dir).filter(f => /\.lnk$/i.test(f)).map(f => path.join(dir, f)).flatMap(file => {
-      try {
-        const d = shell.readShortcutLink(file);
-        return [{ file, target: long(d.target), appUserModelId: d.appUserModelId, toastActivatorClsid: d.toastActivatorClsid }];
-      } catch { return []; }
-    });
-    const plan = rules.startEntryPlan(links, long(process.execPath));
-    for (const file of plan.give) shell.writeShortcutLink(file, 'update', { appUserModelId: rules.APP_ID, toastActivatorClsid: rules.TOAST_CLSID });
-    for (const file of plan.remove) fs.rmSync(file, { force: true });
-    if (plan.give.length || plan.remove.length) appLog(`Start: gave ${plan.give.map(f => path.basename(f)).join(', ') || 'none'} Golaam's id; removed ${plan.remove.map(f => path.basename(f)).join(', ') || 'none'}`);
-  } catch (error) {
-    appLog(`Start entries not tidied: ${error?.message ?? error}`);
-  }
-}
-
-/** After a start's first notification, once: Electron has just written its own Start entry (tidyStart). */
-let tidiedAfterNote = false;
-function noteShown() {
-  if (tidiedAfterNote || process.platform !== 'win32') return;
-  tidiedAfterNote = true;
-  setTimeout(tidyStart, 3000).unref?.();
-}
+/** Windows' Start lists Golaam by its own entry, not "Electron" (start-entry.cjs), from the app's start to its end. */
+const startEntry = process.platform === 'win32' ? createStartEntry({
+  dir: path.join(app.getPath('appData'), 'Microsoft', 'Windows', 'Start Menu', 'Programs'), execPath: process.execPath, shell, log: appLog,
+}) : null;
+/** Whether a notification can be shown. On Windows Electron is not asked: the asking alone writes that entry. */
+const canTell = () => rules.canTell(process.platform, () => Notification.isSupported());
 
 app.whenReady().then(async () => {
-  tidyStart();
+  startEntry?.keep();
   // Settings › Look's theme, before the window shows (the page sends a new one as it changes).
   nativeTheme.themeSource = rules.savedTheme(() => fs.readFileSync(path.join(HOME, 'look.json'), 'utf8'));
   setMenu();
@@ -718,13 +692,12 @@ async function askDownloads(server) {
 /** A download no one in Golaam asked for landed (break-it APP7): where it went, said once; a click shows it. */
 function tellDownload(file) {
   appLog(`a download landed before Golaam named its folder: ${file}`);
-  if (!Notification.isSupported()) return;
+  if (!canTell()) return;
   const note = new Notification({ ...rules.downloadWords(file, os.homedir()), icon: ORB });
   showing.add(note);
   note.on('click', () => { showing.delete(note); shell.showItemInFolder(file); });
   note.on('close', () => showing.delete(note));
   note.show();
-  noteShown();
 }
 
 /** The app now shows this Golaam: its tray and notifications ask it, and its page opens with its code. */
@@ -894,11 +867,10 @@ function notify({ title, body, open }) {
   note.on('click', () => { showing.delete(note); showWindow(open); });
   note.on('close', () => showing.delete(note));
   note.show();
-  noteShown();
 }
 
 async function tellNew() {
-  if (!golaamServer || !Notification.isSupported()) return;
+  if (!golaamServer || !canTell()) return;
   const headers = { 'x-golaam-token': golaamServer.token };
   let items = [];
   try {
@@ -922,12 +894,11 @@ async function tellNew() {
 function tellOnceInTray() {
   let told = {};
   try { told = JSON.parse(fs.readFileSync(TOLD_FILE, 'utf8')); } catch { /* never told */ }
-  if (told.tray || !Notification.isSupported()) return;
+  if (told.tray || !canTell()) return;
   const place = process.platform === 'darwin' ? 'menu bar' : 'tray';
   const note = new Notification({ title: `Golaam keeps going in the ${place}`, body: 'You chose "With the computer". Change it in Settings › Background.', icon: ORB, silent: true });
   note.on('click', () => showWindow('settings:background'));
   note.show();
-  noteShown();
   try { fs.mkdirSync(path.dirname(TOLD_FILE), { recursive: true }); fs.writeFileSync(TOLD_FILE, JSON.stringify({ ...told, tray: new Date().toISOString() })); } catch { /* told again next time */ }
 }
 
@@ -935,5 +906,5 @@ app.on('second-instance', () => showWindow());
 app.on('activate', () => showWindow());
 app.on('before-quit', () => { quitting = true; tray?.destroy(); tray = null; });
 app.on('window-all-closed', () => app.quit());
-app.on('will-quit', forget);
+app.on('will-quit', () => { startEntry?.stop(); forget(); });
 process.on('exit', forget);

@@ -419,12 +419,6 @@ describe("Golaam's Start entry, not Electron's (Windows)", () => {
   test("no entry of Golaam's own (started some other way): Electron's is left, the one way back in from Start", () => {
     expect(rules.startEntryPlan([link('Electron.lnk', exe)], exe)).toEqual({ give: [], remove: [] });
   });
-  test('the app tidies Start at start and after its first notification, on Windows only', () => {
-    const main = require('node:fs').readFileSync(require('node:path').join(import.meta.dir, 'main.cjs'), 'utf8');
-    expect(main).toContain('rules.startEntryPlan(');
-    expect(main).toContain("shell.writeShortcutLink(file, 'update'");
-    expect(main).toMatch(/function tidyStart\(\)\s*\{\s*if \(process\.platform !== 'win32'\) return;/);
-  });
 });
 
 // Settings › Look (board "Titles, panel, theme", 2026-11-26): the window follows the page's theme.

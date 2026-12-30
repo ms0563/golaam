@@ -13,7 +13,7 @@
 // file is one Microsoft knows. A program edited before is put back to
 // Electron's own here (deleted, then fetched again by Electron's install.js,
 // which checks the download). The name Start shows now comes from Golaam's own
-// Start entry (main.cjs, rules.cjs startEntryPlan). Signing (the launch piece)
+// Start entry (start-entry.cjs, rules.cjs startEntryPlan). Signing (the launch piece)
 // is what lets a program carry Golaam's name again.
 //
 // Run by the installers and /update-golaam (INSTALLED_PLACES' `after`) once

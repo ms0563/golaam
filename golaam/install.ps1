@@ -235,7 +235,7 @@ if (-not $SkipPackages) {
     if ($LASTEXITCODE -eq 0) { & $Bun 'node_modules/electron/install.js' }
     # Fetched: the program starts Golaam by itself, named as our Start menu entry (Golaam, or Golaam Next beside an old
     # Golaam). Electron's own program is never edited (Smart App Control blocks an edited one): one edited before is put
-    # back (brand.cjs). The app gives this entry its id, so Start lists Golaam by it (main.cjs tidyStart).
+    # back (brand.cjs). The app gives this entry its id, so Start lists Golaam by it (app\start-entry.cjs).
     if ($LASTEXITCODE -ne 0) { Write-Host "app       could not be fetched now: Golaam opens in Edge's window instead. Run this installer again to try once more." } else { & $Bun 'brand.cjs' ([IO.Path]::GetFileNameWithoutExtension($Lnk)) }
   } finally { Pop-Location }
 }
